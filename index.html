@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>涟雪云-Lyanxue API平台 - 一站式API接口服务平台</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <style>
+   @import url('css/index.css')
+  </style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="container nav-wrap">
+      <div style="display: flex; align-items: center;">
+        <div class="logo-card">云</div>
+        <div class="site-name">涟雪云-Lyanxue API平台</div>
+      </div>
+      <ul class="nav-list">
+        <li><a href="#hero" @click.prevent="scrollTo('hero')" :class="{active:current==='hero'}">首页</a></li>
+        <li><a href="#services" @click.prevent="scrollTo('services')" :class="{active:current==='services'}">核心服务</a></li>
+        <li><a href="#contact" @click.prevent="scrollTo('contact')" :class="{active:current==='contact'}">联系我们</a></li>
+        <li><a href="#submit" @click.prevent="scrollTo('submit')" :class="{active:current==='submit'}">投稿专区</a></li>
+      </ul>
+      <div class="user-btn">
+        <template v-if="!isLogin">
+          <button class="btn btn-outline" @click="openAuth">登录</button>
+          <button class="btn btn-primary" @click="openAuth">注册</button>
+        </template>
+        <template v-else>
+          <span>欢迎，{{userInfo.nickname}}</span>
+          <span class="point-badge">{{userInfo.available_score || 0}} 积分</span>
+          <button class="btn btn-danger" @click="logout">退出</button>
+        </template>
+      </div>
+      <div class="menu-icon" @click="menuShow = !menuShow">☰</div>
+    </div>
+    <div class="mobile-nav" :class="{show:menuShow}">
+      <a @click="scrollTo('hero'); closeMenu()">首页</a>
+      <a @click="scrollTo('services'); closeMenu()">核心服务</a>
+      <a @click="scrollTo('contact'); closeMenu()">联系我们</a>
+      <a @click="scrollTo('submit'); closeMenu()">投稿专区</a>
+    </div>
+  </header>
+
+  <section class="hero" id="hero">
+    <div class="snow" ref="snowContainer"></div>
+    <div class="container">
+      <div class="hero-content">
+        <div class="announce-slider" v-if="announceList.length" @click="showAnnounceDetail(currentAnnounce)">
+          <i class="fas fa-bullhorn"></i>
+          <span class="announce-text">{{ currentAnnounce.title }}：{{ currentAnnounce.content }}</span>
+          <i class="fas fa-angle-right"></i>
+        </div>
+        <div class="hero-announce" v-else><i class="fas fa-bell"></i> 平台全部功能永久免费，每日签到领积分</div>
+        
+        <h1 class="hero-title">一站式 API 接口服务平台</h1>
+        <p class="hero-subtitle">全功能免费使用，部分高消耗接口仅需少量积分，每日签到即可免费获取</p>
+        <div class="hero-actions">
+          <a href="#services" @click.prevent="scrollTo('services')" class="hero-btn hero-btn-primary"><i class="fas fa-rocket"></i> 立即使用</a>
+          <a href="#contact" @click.prevent="scrollTo('contact')" class="hero-btn hero-btn-outline"><i class="fas fa-envelope"></i> 联系我们</a>
+        </div>
+        <div><span class="point-badge">积分提示</span> 每日签到可领取1-20积分，长期有效</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="services" id="services">
+    <div class="container">
+      <div class="section-header">
+        <h2 class="section-title">核心服务</h2>
+        <p>丰富的API接口能力，覆盖多场景开发需求</p>
+      </div>
+      <div class="rule-card">
+        <h3><i class="fas fa-gavel"></i> 使用规则说明</h3>
+        <div class="rule-list">
+          <div><i class="fas fa-check-circle" style="color:var(--primary)"></i> 平台所有基础功能永久免费</div>
+          <div><i class="fas fa-check-circle" style="color:var(--primary)"></i> 高消耗接口扣除积分，每日签到免费获取</div>
+          <div><i class="fas fa-check-circle" style="color:var(--primary)"></i> 积分长期有效不清零</div>
+        </div>
+      </div>
+      <div class="sign-wrap">
+        <button class="sign-btn" @click="doSign" :disabled="signLoading || todaySigned">
+          {{signLoading ? '签到中...' : (todaySigned ? '今日已签到' : '立即每日签到领积分')}}
+        </button>
+      </div>
+      <div v-if="loading" class="loading">加载中...</div>
+      <div class="services-grid" v-else>
+        <div class="service-card" v-for="item in serviceList" :key="item.id" @click="openServiceModal(item)">
+          <div class="service-card-icon"><i class="fas fa-cloud"></i></div>
+          <h4>{{item.title}}</h4>
+          <p>{{item.description}}</p>
+          <div>查看详情 <i class="fas fa-arrow-right"></i></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="contact" id="contact">
+    <div class="container">
+      <div class="section-header">
+        <h2 class="section-title">联系我们</h2>
+        <p>合作咨询、问题反馈，欢迎留言</p>
+      </div>
+      <div class="contact-wrap">
+        <div><img src="https://picsum.photos/id/20/800/600" style="width:100%; border-radius:12px;" alt="contact"></div>
+        <div class="form-card">
+          <div class="form-item"><label class="form-label">姓名</label><input v-model="contactForm.name" class="form-control"></div>
+          <div class="form-item"><label class="form-label">联系方式</label><input v-model="contactForm.phone" class="form-control"></div>
+          <div class="form-item"><label class="form-label">留言内容</label><textarea v-model="contactForm.content" class="form-control"></textarea></div>
+          <button class="submit-btn" @click="submitContact" :disabled="contactLoading">{{contactLoading ? '提交中...' : '提交咨询'}}</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="submit-area" id="submit">
+    <div class="container">
+      <div class="section-header">
+        <h2 class="section-title">投稿专区</h2>
+        <p>分享优质接口、技术文章，与社区共同成长</p>
+      </div>
+      <div class="submit-wrap">
+        <div class="form-card">
+          <div class="form-item"><label class="form-label">昵称</label><input v-model="articleForm.nickname" class="form-control"></div>
+          <div class="form-item"><label class="form-label">邮箱</label><input v-model="articleForm.email" class="form-control"></div>
+          <div class="form-item"><label class="form-label">分类</label><select v-model="articleForm.type" class="form-control"><option value="">请选择</option><option value="api">接口分享</option><option value="article">技术文章</option></select></div>
+          <div class="form-item"><label class="form-label">内容</label><textarea v-model="articleForm.content" class="form-control"></textarea></div>
+          <button class="submit-btn" @click="submitArticle" :disabled="articleLoading">{{articleLoading ? '提交中...' : '提交投稿'}}</button>
+        </div>
+        <div><img src="https://picsum.photos/id/42/800/600" style="width:100%; border-radius:12px;" alt="submit"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        <div class="footer-brand">
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+            <div class="logo-card" style="width: 36px; height: 36px; font-size: 16px;">云</div>
+            <span style="font-weight: bold; font-size: 18px;">涟雪云 Lyanxue</span>
+          </div>
+          <p style="color: var(--text-secondary); font-size: 14px; line-height: 1.6;">一站式API接口服务平台，全功能免费开放，每日签到领积分，让开发更高效。</p>
+        </div>
+        <div class="footer-links">
+          <div class="footer-col">
+            <h4>快速链接</h4>
+            <a @click.prevent="scrollTo('hero')" href="#">首页</a>
+            <a @click.prevent="scrollTo('services')" href="#">核心服务</a>
+            <a @click.prevent="scrollTo('contact')" href="#">联系我们</a>
+            <a @click.prevent="scrollTo('submit')" href="#">投稿专区</a>
+          </div>
+          <div class="footer-col">
+            <h4>友情链接</h4>
+            <a href="http://xbjstd.cn" target="_blank">小暴技术团队</a>
+            <a href="https://github.com" target="_blank">GitHub</a>
+            <a href="https://cloud.tencent.com" target="_blank">腾讯云</a>
+            <a href="https://www.aliyun.com" target="_blank">阿里云</a>
+            <a href="https://www.baidu.com" target="_blank">百度</a>
+          </div>
+          <div class="footer-col">
+            <h4>关于我们</h4>
+            <a href="#">平台介绍</a>
+            <a href="#">用户协议</a>
+            <a href="#">隐私政策</a>
+            <a href="#">广告合作</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2026 涟雪云 Lyanxue API平台 版权所有</p>
+        <p>豫ICP备2023040366号</p>
+        <p>联系方式：support@lyanxue.com | 地址：中国·郑州高新技术产业开发区</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 登录/注册弹窗 -->
+  <div class="modal" v-if="showAuth">
+    <div class="modal-box">
+      <div class="modal-header"><h3>账号登录/注册</h3><span @click="closeAuth" style="cursor:pointer">×</span></div>
+      <div class="modal-tab">
+        <div :class="['modal-tab-item', {active: authTab==='login'}]" @click="authTab='login'">登录</div>
+        <div :class="['modal-tab-item', {active: authTab==='reg'}]" @click="authTab='reg'">注册</div>
+      </div>
+      <div v-if="authTab==='login'">
+        <div class="form-item"><input v-model="loginForm.username" placeholder="用户名" class="form-control"></div>
+        <div class="form-item pwd-wrap"><input :type="loginPwdShow ? 'text' : 'password'" v-model="loginForm.password" placeholder="密码" class="form-control"><span class="pwd-eye" @click="loginPwdShow=!loginPwdShow">{{loginPwdShow ? '🙈' : '👁️'}}</span></div>
+        <button class="submit-btn" @click="doLogin" :disabled="loginLoading">{{loginLoading ? '登录中...' : '登录'}}</button>
+      </div>
+      <div v-else>
+        <div class="form-item"><input v-model="regForm.username" placeholder="用户名" class="form-control"></div>
+        <div class="form-item"><input v-model="regForm.nickname" placeholder="昵称" class="form-control"></div>
+        <div class="form-item"><input v-model="regForm.phone" placeholder="手机号" class="form-control"></div>
+        <div class="form-item"><input v-model="regForm.email" placeholder="邮箱" class="form-control"></div>
+        <div class="form-item pwd-wrap"><input :type="regPwdShow ? 'text' : 'password'" v-model="regForm.password" placeholder="密码" class="form-control"><span class="pwd-eye" @click="regPwdShow=!regPwdShow">{{regPwdShow ? '🙈' : '👁️'}}</span></div>
+        <button class="submit-btn" @click="doReg" :disabled="regLoading">{{regLoading ? '注册中...' : '注册'}}</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 服务详情弹窗 (增强远程示例：调用示例和返回结果完全从数据库字段渲染) -->
+  <div class="modal" v-if="showServiceModal">
+    <div class="modal-box" style="max-width: 750px;">
+      <div class="modal-header">
+        <h3>{{ currentService.title }}</h3>
+        <span @click="closeServiceModal" style="cursor:pointer">×</span>
+      </div>
+      <p>{{ currentService.description }}</p>
+
+      <!-- API 路径 + 复制路径（依旧实用） -->
+      <div class="api-path-box" v-if="currentService.api_path">
+        <code class="api-path">{{ baseUrl }}{{ currentService.api_path }}</code>
+        <button class="copy-btn" @click="copyApiPath">复制路径</button>
+      </div>
+
+      <!-- 调用示例：直接使用数据库字段 example_request（远程动态）-->
+      <div style="margin-top: 16px;">
+        <div style="font-weight: bold; margin-bottom: 8px;">📘 调用示例（远程）</div>
+        <div class="api-path-box" style="background: #1e1e2f; flex-direction: column; align-items: flex-start;">
+          <button class="copy-btn" style="align-self: flex-end; margin-bottom: 8px;" @click="copyExampleRequest">复制代码</button>
+          <pre style="margin: 0; width: 100%; overflow-x: auto;"><code style="color: #f8f8f2; font-family: monospace;">{{ currentService.example_request || '// 暂无调用示例，请联系管理员补充' }}</code></pre>
+        </div>
+      </div>
+
+      <!-- 返回结果示例：远程动态字段 example_response -->
+      <div style="margin-top: 16px;">
+        <div style="font-weight: bold; margin-bottom: 8px;">📦 返回结果示例</div>
+        <div class="api-path-box" style="background: #1e1e2f; flex-direction: column; align-items: flex-start;">
+          <button class="copy-btn" style="align-self: flex-end; margin-bottom: 8px;" @click="copyExampleResponse">复制示例</button>
+          <pre style="margin: 0; width: 100%; overflow-x: auto;"><code style="color: #f8f8f2; font-family: monospace;">{{ currentService.example_response || '{\n  "code": 200,\n  "msg": "success"\n}' }}</code></pre>
+        </div>
+      </div>
+
+      <p><strong>接口特点：</strong>稳定可靠，调用简单</p>
+      <p><strong>积分消耗：</strong>基础调用免费，高并发场景见公告</p>
+      <button class="submit-btn" @click="closeServiceModal">关闭</button>
+    </div>
+  </div>
+
+  <div class="toast" :class="toastType" v-if="toastShow">{{ toastText }}</div>
+  <div class="back-top" :class="{show:showBackTop}" @click="backToTop">↑</div>
+</div>
+
+<script>
+const { createApp } = Vue
+const baseUrl = 'http://qxue.xbjstd.cn:3000'   // 根据后端实际地址
+
+async function request(url, options = {}) {
+  const token = localStorage.getItem('token')
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+    ...options.headers
+  }
+  const response = await fetch(url, { ...options, headers })
+  const result = await response.json()
+  if (result.code === 401) {
+    localStorage.removeItem('token')
+    localStorage.removeItem('userInfo')
+    window.dispatchEvent(new Event('unauthorized'))
+    throw new Error('登录已过期')
+  }
+  return result
+}
+
+const api = {
+  getCards() { return request(`${baseUrl}/api/cards`) },
+  getAnnounces() { return request(`${baseUrl}/api/announces`) },
+  login(d) { return fetch(`${baseUrl}/api/login`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(d) }).then(r=>r.json()) },
+  register(d) { return fetch(`${baseUrl}/api/register`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(d) }).then(r=>r.json()) },
+  contact(d) { return request(`${baseUrl}/api/contact`, { method:'POST', body:JSON.stringify(d) }) },
+  submitArticle(d) { return request(`${baseUrl}/api/submit`, { method:'POST', body:JSON.stringify(d) }) },
+  sign() { return request(`${baseUrl}/api/user/sign`, { method:'POST' }) },
+  getScore() { return request(`${baseUrl}/api/user/score`) },
+  getSignRecord(params) { return request(`${baseUrl}/api/user/sign/record?${new URLSearchParams(params)}`) }
+}
+
+createApp({
+  data() {
+    return {
+      current: 'hero',
+      loading: true,
+      serviceList: [],
+      announceList: [],
+      currentAnnounceIndex: 0,
+      announceTimer: null,
+      showAuth: false,
+      authTab: 'login',
+      isLogin: false,
+      userInfo: { nickname: '', available_score: 0 },
+      loginForm: { username: '', password: '' },
+      regForm: { username: '', nickname: '', phone: '', email: '', password: '' },
+      contactForm: { name: '', phone: '', content: '' },
+      articleForm: { nickname: '', email: '', type: '', content: '' },
+      toastShow: false, toastText: '', toastType: 'success',
+      loginLoading: false, regLoading: false, contactLoading: false, articleLoading: false, signLoading: false,
+      loginPwdShow: false, regPwdShow: false, menuShow: false, showBackTop: false,
+      showServiceModal: false, currentService: {},
+      todaySigned: false,
+      baseUrl: baseUrl
+    }
+  },
+  computed: {
+    currentAnnounce() {
+      if (!this.announceList.length) return { title: '', content: '' }
+      return this.announceList[this.currentAnnounceIndex] || this.announceList[0]
+    }
+  },
+  mounted() {
+    this.createSnowEffect()
+    this.initScrollListener()
+    window.addEventListener('unauthorized', () => {
+      if (!this.showAuth) this.openAuth()
+      this.showToast('登录已过期，请重新登录', 'error')
+      this.isLogin = false
+      this.userInfo = {}
+    })
+    const token = localStorage.getItem('token')
+    const userStr = localStorage.getItem('userInfo')
+    if (token && userStr) {
+      this.isLogin = true
+      this.userInfo = JSON.parse(userStr)
+      this.getUserScore()
+      this.checkTodaySign()
+    }
+    this.loadCards()
+    this.loadAnnounces()
+    document.addEventListener('click', (e) => {
+      if (this.menuShow && !e.target.closest('.menu-icon') && !e.target.closest('.mobile-nav')) {
+        this.menuShow = false
+      }
+    })
+  },
+  beforeUnmount() {
+    if (this.announceTimer) clearInterval(this.announceTimer)
+  },
+  methods: {
+    scrollTo(sectionId) {
+      const element = document.getElementById(sectionId)
+      if (element) {
+        const offset = 80
+        const elementPosition = element.getBoundingClientRect().top + window.pageYOffset
+        window.scrollTo({ top: elementPosition - offset, behavior: 'smooth' })
+        this.current = sectionId
+      }
+      this.closeMenu()
+    },
+    closeMenu() { this.menuShow = false },
+    copyApiPath() {
+      const fullPath = this.baseUrl + (this.currentService.api_path || '')
+      navigator.clipboard.writeText(fullPath).then(() => {
+        this.showToast('API路径已复制', 'success')
+      }).catch(() => this.showToast('复制失败', 'error'))
+    },
+    // 复制远程调用示例
+    copyExampleRequest() {
+      const code = this.currentService.example_request
+      if (!code || code.trim() === '') {
+        this.showToast('暂无调用示例可复制', 'error')
+        return
+      }
+      navigator.clipboard.writeText(code).then(() => {
+        this.showToast('调用示例已复制', 'success')
+      }).catch(() => this.showToast('复制失败', 'error'))
+    },
+    // 复制远程返回示例
+    copyExampleResponse() {
+      const resp = this.currentService.example_response
+      if (!resp || resp.trim() === '') {
+        this.showToast('暂无返回示例可复制', 'error')
+        return
+      }
+      navigator.clipboard.writeText(resp).then(() => {
+        this.showToast('返回示例已复制', 'success')
+      }).catch(() => this.showToast('复制失败', 'error'))
+    },
+    createSnowEffect() {
+      const container = this.$refs.snowContainer
+      if (!container) return
+      const flakeCount = window.innerWidth < 768 ? 30 : 80
+      for (let i = 0; i < flakeCount; i++) {
+        const flake = document.createElement('div')
+        flake.className = 'snow-flake'
+        flake.innerHTML = '❄️'
+        flake.style.left = Math.random() * 100 + '%'
+        flake.style.animationDuration = 5 + Math.random() * 10 + 's'
+        flake.style.animationDelay = Math.random() * 10 + 's'
+        flake.style.fontSize = 8 + Math.random() * 12 + 'px'
+        flake.style.opacity = 0.5 + Math.random() * 0.5
+        container.appendChild(flake)
+      }
+    },
+    initScrollListener() {
+      const sections = ['hero', 'services', 'contact', 'submit']
+      const headerHeight = 80
+      const onScroll = () => {
+        this.showBackTop = window.scrollY > 400
+        let currentSection = 'hero'
+        for (let s of sections) {
+          const el = document.getElementById(s)
+          if (el && window.scrollY + headerHeight >= el.offsetTop) {
+            currentSection = s
+          }
+        }
+        this.current = currentSection
+      }
+      window.addEventListener('scroll', onScroll)
+      onScroll()
+    },
+    async loadCards() {
+      this.loading = true
+      try {
+        const res = await api.getCards()
+        if (res.code === 200 && Array.isArray(res.data)) {
+          this.serviceList = res.data
+        } else this.serviceList = []
+      } catch(e) { this.showToast('加载服务列表失败', 'error') }
+      finally { this.loading = false }
+    },
+    async loadAnnounces() {
+      try {
+        const res = await api.getAnnounces()
+        if (res.code === 200 && res.data.length) {
+          this.announceList = res.data
+          this.startAnnounceLoop()
+        }
+      } catch(e) { console.error('公告加载失败', e) }
+    },
+    startAnnounceLoop() {
+      if (this.announceTimer) clearInterval(this.announceTimer)
+      this.announceTimer = setInterval(() => {
+        if (this.announceList.length) {
+          this.currentAnnounceIndex = (this.currentAnnounceIndex + 1) % this.announceList.length
+        }
+      }, 5000)
+    },
+    showAnnounceDetail(announce) {
+      if (announce && announce.content) this.showToast(announce.title + '：' + announce.content, 'success')
+    },
+    openAuth() { this.showAuth = true },
+    closeAuth() { this.showAuth = false },
+    async doLogin() {
+      if (!this.loginForm.username || !this.loginForm.password) return this.showToast('账号密码不能为空', 'error')
+      this.loginLoading = true
+      try {
+        const res = await api.login(this.loginForm)
+        if (res.code === 200) {
+          this.isLogin = true
+          this.userInfo = res.data
+          localStorage.setItem('token', res.data.token)
+          localStorage.setItem('userInfo', JSON.stringify(res.data))
+          this.closeAuth()
+          this.getUserScore()
+          this.checkTodaySign()
+          this.showToast('登录成功', 'success')
+        } else this.showToast(res.msg, 'error')
+      } catch(e) { this.showToast('登录失败', 'error') }
+      finally { this.loginLoading = false }
+    },
+    async doReg() {
+      const { username, phone, password, nickname, email } = this.regForm
+      if (!username || !phone || !password || !nickname || !email) return this.showToast('请填写完整', 'error')
+      this.regLoading = true
+      try {
+        const res = await api.register(this.regForm)
+        if (res.code === 200) {
+          this.showToast('注册成功，请登录', 'success')
+          this.authTab = 'login'
+          this.regForm = { username: '', nickname: '', phone: '', email: '', password: '' }
+        } else this.showToast(res.msg, 'error')
+      } catch(e) { this.showToast('注册失败', 'error') }
+      finally { this.regLoading = false }
+    },
+    logout() {
+      this.isLogin = false
+      this.userInfo = {}
+      localStorage.removeItem('token')
+      localStorage.removeItem('userInfo')
+      this.showToast('已退出', 'success')
+    },
+    async getUserScore() {
+      if (!this.isLogin) return
+      try {
+        const res = await api.getScore()
+        if (res.code === 200) {
+          this.userInfo.available_score = res.data.available_score
+          localStorage.setItem('userInfo', JSON.stringify(this.userInfo))
+        }
+      } catch(e) { console.error('获取积分失败', e) }
+    },
+    async checkTodaySign() {
+      if (!this.isLogin) return
+      try {
+        const res = await api.getSignRecord({ page: 1, pageSize: 1 })
+        if (res.code === 200 && res.data.length > 0) {
+          const lastDate = new Date(res.data[0].sign_date).toDateString()
+          const today = new Date().toDateString()
+          this.todaySigned = (lastDate === today)
+        } else this.todaySigned = false
+      } catch(e) { this.todaySigned = false }
+    },
+    async doSign() {
+      if (!this.isLogin) { this.openAuth(); return this.showToast('请先登录', 'error') }
+      if (this.todaySigned) return this.showToast('今日已签到，明天再来吧', 'error')
+      this.signLoading = true
+      try {
+        const res = await api.sign()
+        if (res.code === 200) {
+          this.showToast(`签到成功！获得 ${res.data.score} 积分`, 'success')
+          await this.getUserScore()
+          this.todaySigned = true
+        } else this.showToast(res.msg || '签到失败', 'error')
+      } catch(err) { this.showToast('网络错误', 'error') }
+      finally { this.signLoading = false }
+    },
+    async submitContact() {
+      const { name, phone, content } = this.contactForm
+      if (!name || !phone || !content) return this.showToast('请填写完整', 'error')
+      this.contactLoading = true
+      try {
+        const res = await api.contact(this.contactForm)
+        if (res.code === 200) {
+          this.showToast('提交成功', 'success')
+          this.contactForm = { name: '', phone: '', content: '' }
+        } else this.showToast(res.msg, 'error')
+      } catch(e) { this.showToast('提交失败', 'error') }
+      finally { this.contactLoading = false }
+    },
+    async submitArticle() {
+      const { nickname, email, type, content } = this.articleForm
+      if (!nickname || !email || !type || !content) return this.showToast('请填写完整', 'error')
+      this.articleLoading = true
+      try {
+        const res = await api.submitArticle(this.articleForm)
+        if (res.code === 200) {
+          this.showToast('投稿成功', 'success')
+          this.articleForm = { nickname: '', email: '', type: '', content: '' }
+        } else this.showToast(res.msg, 'error')
+      } catch(e) { this.showToast('投稿失败', 'error') }
+      finally { this.articleLoading = false }
+    },
+    openServiceModal(service) { this.currentService = service; this.showServiceModal = true },
+    closeServiceModal() { this.showServiceModal = false },
+    showToast(text, type) { this.toastText = text; this.toastType = type; this.toastShow = true; setTimeout(() => this.toastShow = false, 2500) },
+    backToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  }
+}).mount('#app')
+</script>
+</body>
+</html>
